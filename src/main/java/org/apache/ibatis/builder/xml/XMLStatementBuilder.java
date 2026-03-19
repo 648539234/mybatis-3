@@ -15,9 +15,6 @@
  */
 package org.apache.ibatis.builder.xml;
 
-import java.util.List;
-import java.util.Locale;
-
 import org.apache.ibatis.builder.BaseBuilder;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.apache.ibatis.builder.annotation.MapperAnnotationBuilder;
@@ -34,6 +31,9 @@ import org.apache.ibatis.parsing.XNode;
 import org.apache.ibatis.scripting.LanguageDriver;
 import org.apache.ibatis.session.Configuration;
 
+import java.util.List;
+import java.util.Locale;
+
 /**
  * @author Clinton Begin
  */
@@ -42,6 +42,7 @@ public class XMLStatementBuilder extends BaseBuilder {
   private final MapperBuilderAssistant builderAssistant;
   private final XNode context;
   private final String requiredDatabaseId;
+  private final static String ADAPTION_SEPARATOR = ":";
 
   public XMLStatementBuilder(Configuration configuration, MapperBuilderAssistant builderAssistant, XNode context) {
     this(configuration, builderAssistant, context, null);
@@ -183,13 +184,30 @@ public class XMLStatementBuilder extends BaseBuilder {
   }
 
   private boolean databaseIdMatchesCurrent(String id, String databaseId, String requiredDatabaseId) {
+    id = builderAssistant.applyCurrentNamespace(id, false);
     if (requiredDatabaseId != null) {
-      return requiredDatabaseId.equals(databaseId);
+      //如果存在适配的数据库则获取对应适配的数据库类型
+      if(checkHasAdaptionSeparator(requiredDatabaseId)){
+        String adaptionDatabaseId = requiredDatabaseId.substring(0, requiredDatabaseId.indexOf(ADAPTION_SEPARATOR));
+        //适配的数据库满足当前的xml定义的databaseId,并且没有已解析过的mapperId则进行解析
+        if(adaptionDatabaseId.equals(databaseId) && !this.configuration.hasStatement(id, false)){
+          return true;
+        }
+
+        //适配数据xml已经解析,判断是否是额外定义的id
+        if(requiredDatabaseId.equals(databaseId)){
+          //尝试移除已解析的statement,他这个是完全一致, 不走兼容模式
+          this.configuration.removeStatement(id, false);
+          return true;
+        }
+      }else{
+        //不存在适配的数据库则直接比对是否一致
+        return requiredDatabaseId.equals(databaseId);
+      }
     }
     if (databaseId != null) {
       return false;
     }
-    id = builderAssistant.applyCurrentNamespace(id, false);
     if (!this.configuration.hasStatement(id, false)) {
       return true;
     }
@@ -206,4 +224,7 @@ public class XMLStatementBuilder extends BaseBuilder {
     return configuration.getLanguageDriver(langClass);
   }
 
+  private boolean checkHasAdaptionSeparator(String requiredDatabaseId){
+    return requiredDatabaseId.contains(ADAPTION_SEPARATOR);
+  }
 }

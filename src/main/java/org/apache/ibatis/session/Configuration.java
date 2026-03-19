@@ -15,20 +15,6 @@
  */
 package org.apache.ibatis.session;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.Properties;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.BiFunction;
-
 import org.apache.ibatis.binding.MapperRegistry;
 import org.apache.ibatis.builder.CacheRefResolver;
 import org.apache.ibatis.builder.IncompleteElementException;
@@ -96,6 +82,11 @@ import org.apache.ibatis.type.JdbcType;
 import org.apache.ibatis.type.TypeAliasRegistry;
 import org.apache.ibatis.type.TypeHandler;
 import org.apache.ibatis.type.TypeHandlerRegistry;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BiFunction;
 
 /**
  * @author Clinton Begin
@@ -962,6 +953,13 @@ public class Configuration {
     return mappedStatements.containsKey(statementName);
   }
 
+  public boolean removeStatement(String statementName, boolean validateIncompleteStatements){
+    if(validateIncompleteStatements){
+      buildAllStatements();
+    }
+    return mappedStatements.remove(statementName) != null;
+  }
+
   public void addCacheRef(String namespace, String referencedNamespace) {
     cacheRefMap.put(namespace, referencedNamespace);
   }
@@ -1166,6 +1164,18 @@ public class Configuration {
         }
       }
       return super.put(key, value);
+    }
+
+    @Override
+    public V remove(Object key) {
+      if(!(key instanceof String)){
+        return null;
+      }
+      String stringKey = (String) key;
+      if (stringKey.contains(".")) {
+        stringKey = getShortName(stringKey);
+      }
+      return super.remove(stringKey);
     }
 
     @Override
